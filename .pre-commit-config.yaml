@@ -22,10 +22,6 @@ repos:
     -   id: mixed-line-ending
         args: ['--fix=lf']
         exclude: ^docs/source/_autosummary/.*
--   repo: https://github.com/psf/black
-    rev: 23.1.0
-    hooks:
-    - id: black
 -   repo: https://github.com/pycqa/flake8
     rev: 6.0.0
     hooks:
@@ -37,8 +33,11 @@ repos:
     hooks:
       - id: isort
         args: ["--profile", "black", "--filter-files", "--ensure-newline-before-comments", "--line-length", "88"]
--   repo: https://github.com/dhruvmanila/remove-print-statements
-    rev: v0.5.0
+-   repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.7
     hooks:
-    -   id: remove-print-statements
-        files: torchcache/.*\.py
+      # Run the linter (catches/removes print statements via T201)
+      - id: ruff-check
+        args: [--fix, --unsafe-fixes]
+      # Optional: Run the formatter (replaces Black)
+      - id: ruff-format
