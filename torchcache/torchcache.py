@@ -6,6 +6,7 @@ import inspect
 import io
 import logging
 import mmap
+import os
 import shutil
 import tempfile
 import types
@@ -14,7 +15,7 @@ from pathlib import Path
 from typing import Type, Union
 
 import torch
-import zstd
+from compression import zstd
 from torch import Tensor
 
 logger = logging.getLogger(__name__)
@@ -254,7 +255,10 @@ class _TorchCache:
 
         self.zstd_compression = zstd_compression
         self.zstd_compression_level = zstd_compression_level
-        self.zstd_compression_threads = zstd_compression_threads
+        #crazy construction that works because python will return the last item if everything is falsy
+        #if zstd_compression_threads is set to 1, use 0 (single-threaded mode), otherwise use the number provided;
+        # if that number is 0, use the number of cpu cores, and if that returns none, fall back to single-threaded
+        self.zstd_compression_threads = 0 if zstd_compression_threads == 1 else zstd_compression_threads or os.cpu_count() or 0
         self.persistent = persistent
         self.memory_cache_device = memory_cache_device
         self.cache: dict[int, Tensor] = {}
@@ -752,8 +756,7 @@ class _TorchCache:
         if self.zstd_compression:
             raw_data = zstd.compress(
                 raw_data,
-                self.zstd_compression_level,
-                self.zstd_compression_threads,
+                options = {zstd.CompressionParameter.compression_level: self.zstd_compression_level, zstd.CompressionParameter.nb_workers: self.zstd_compression_threads},
             )
             logger.debug(f"Compressed data size: {len(raw_data)}")
 

@@ -1,15 +1,14 @@
 [tool.poetry]
 name = "torchcache"
-version = "0.4.1"
+version = "0.5.0"
 description = "Cache PyTorch module outputs on the fly"
-authors = ["Eren Akbiyik <erenakbiyik@gmail.com>"]
+authors = ["Eren Akbiyik <erenakbiyik@gmail.com>", "Luis Viornery <lviornery@proton.me>"]
 license = "MIT"
 readme = "README.md"
 
 [tool.poetry.dependencies]
-python = ">=3.9"
-torch = ">=2.0.0"
-zstd = "^1.5.5.1"
+python = ">=3.14"
+torch = ">=2.14.0"
 
 [tool.poetry.group.dev.dependencies]
 pre-commit = "^3.3.3"
@@ -28,7 +27,7 @@ search = 'release = "v{current_version}"'
 replace = 'release = "v{new_version}"'
 
 [tool.black]
-target-version = ["py310"]
+target-version = ["py314"]
 include = '\.pyi?$'
 exclude = '''
 /(
