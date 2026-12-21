@@ -3,7 +3,7 @@ name = "torchcache"
 version = "0.4.1"
 description = "Cache PyTorch module outputs on the fly"
 authors = ["Eren Akbiyik <erenakbiyik@gmail.com>"]
-license = "MIT"
+license = "LicenseRef-MITNC-1.0"
 readme = "README.md"
 
 [tool.poetry.dependencies]
