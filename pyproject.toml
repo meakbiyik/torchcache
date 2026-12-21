@@ -9,7 +9,7 @@ readme = "README.md"
 [tool.poetry.dependencies]
 python = ">=3.9"
 torch = ">=2.0.0"
-zstd = "^1.5.5.1"
+zstd = { version = "^1.5.5.1", python = "<3.14" }
 
 [tool.poetry.group.dev.dependencies]
 pre-commit = "^3.3.3"

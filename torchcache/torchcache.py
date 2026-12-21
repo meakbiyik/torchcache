@@ -6,7 +6,9 @@ import inspect
 import io
 import logging
 import mmap
+import os
 import shutil
+import sys
 import tempfile
 import types
 from functools import wraps
@@ -14,8 +16,15 @@ from pathlib import Path
 from typing import Type, Union
 
 import torch
-import zstd
 from torch import Tensor
+
+if sys.version_info >= (3, 14):
+    try:
+        from compression import zstd
+    except ImportError:  # CPython can be built without the _zstd extension.
+        zstd = None
+else:
+    import zstd
 
 logger = logging.getLogger(__name__)
 
@@ -93,9 +102,8 @@ def torchcache(
     max_memory_cache_size : int, optional
         Maximum size of the memory cache in bytes, by default 1e9 (1 GB)
     zstd_compression : bool, optional
-        Whether to use zstd compression, by default False. See
-        https://github.com/sergey-dryabzhinsky/python-zstd for more information
-        on the arguments below.
+        Whether to compress persistent cache files with Zstandard, by default
+        False. Uses ``compression.zstd`` on Python 3.14+ and ``zstd`` otherwise.
     zstd_compression_level : int, optional
         Compression level to use, by default 3. Must be between -100 and 22,
         where -100 is the fastest compression and 22 is the slowest.
@@ -218,6 +226,25 @@ def torchcache(
     return decorator
 
 
+def _compress(data: bytes, level: int, threads: int) -> bytes:
+    """Translate torchcache thread counts to the active Zstandard API."""
+    if sys.version_info < (3, 14):
+        return zstd.compress(data, level, threads)
+
+    # Zstandard uses zero workers for synchronous, single-threaded compression.
+    workers = 0 if threads == 1 else threads
+    if threads == 0:
+        _, max_workers = zstd.CompressionParameter.nb_workers.bounds()
+        workers = min(os.cpu_count() or 0, max_workers)
+    return zstd.compress(
+        data,
+        options={
+            zstd.CompressionParameter.compression_level: level,
+            zstd.CompressionParameter.nb_workers: workers,
+        },
+    )
+
+
 class _TorchCache:
     """Class that implements the caching logic.
 
@@ -243,6 +270,10 @@ class _TorchCache:
         """Initialize the torchcache."""
         if not persistent and zstd_compression:
             raise ValueError("Cannot use zstd compression without persistent cache")
+        if zstd_compression and zstd is None:
+            raise ImportError(
+                "zstd_compression=True requires a Python build with compression.zstd"
+            )
 
         # Rolling powers of the hash base, up until 2**15 to fit in float16
         roll_powers = torch.arange(0, subsample_count * 2) % 15
@@ -750,7 +781,7 @@ class _TorchCache:
         logger.debug(f"Raw data size: {len(raw_data)}")
 
         if self.zstd_compression:
-            raw_data = zstd.compress(
+            raw_data = _compress(
                 raw_data,
                 self.zstd_compression_level,
                 self.zstd_compression_threads,

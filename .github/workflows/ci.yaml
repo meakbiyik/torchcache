@@ -23,6 +23,9 @@ jobs:
       matrix:
         python-version: ["3.9", "3.10", "3.11"]
         torch-version: ["2.0.0", "2.6.0"]
+        include:
+          - python-version: "3.14"
+            torch-version: "2.10.0"
     steps:
       # check-out repo and setup python
       - name: Check out repository

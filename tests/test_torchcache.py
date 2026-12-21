@@ -1,13 +1,17 @@
 """Tests for the caching module."""
 
+import io
 import os
+import runpy
+import sys
+from unittest.mock import patch
 
 import pytest
 import torch
 import torch.nn as nn
 
 from torchcache import torchcache
-from torchcache.torchcache import _TorchCache
+from torchcache.torchcache import _compress, _TorchCache, zstd
 
 
 # Test Module
@@ -148,6 +152,72 @@ def test_hashing():
     assert hashes.shape[0] == input_tensor.shape[0]
 
 
+@pytest.mark.skipif(sys.version_info < (3, 14), reason="stdlib Zstandard only")
+def test_missing_zstd_extension(monkeypatch, tmp_path):
+    import compression
+
+    # Import a fresh copy without the optional extension, even on a full build.
+    monkeypatch.delattr(compression, "zstd", raising=False)
+    monkeypatch.delitem(sys.modules, "compression.zstd", raising=False)
+    monkeypatch.setitem(sys.modules, "_zstd", None)
+    module = runpy.run_path(sys.modules["torchcache.torchcache"].__file__)
+    cache = module["torchcache"]
+
+    x = torch.tensor([[1.0, 2.0]])
+    for persistent in (False, True):
+        with patch.object(SimpleModule, "forward", return_value=x * 2) as forward:
+            model = cache(
+                persistent=persistent,
+                persistent_cache_dir=tmp_path,
+                max_memory_cache_size=0 if persistent else 1024,
+            )(SimpleModule)()
+            assert torch.equal(model(x), x * 2)
+            assert torch.equal(model(x), x * 2)
+            forward.assert_called_once()
+
+    compressed_dir = tmp_path / "compressed"
+    compressed = cache(
+        persistent=True, persistent_cache_dir=compressed_dir, zstd_compression=True
+    )(SimpleModule)
+    with pytest.raises(ImportError, match=r"compression\.zstd"):
+        compressed()
+    assert not compressed_dir.exists()
+
+
+requires_zstd = pytest.mark.skipif(zstd is None, reason="Zstandard unavailable")
+
+
+@requires_zstd
+@pytest.mark.parametrize("threads", [0, 1, 2])
+def test_zstd_options(threads):
+    data = b"torchcache" * 100
+    with patch("os.cpu_count", return_value=4), patch.object(
+        zstd, "compress", wraps=zstd.compress
+    ) as compress:
+        compressed = _compress(data, -2, threads)
+    if sys.version_info >= (3, 14):
+        assert zstd.__name__ == "compression.zstd"
+        compress.assert_called_once_with(
+            data,
+            options={
+                zstd.CompressionParameter.compression_level: -2,
+                zstd.CompressionParameter.nb_workers: {0: 4, 1: 0, 2: 2}[threads],
+            },
+        )
+    else:
+        assert zstd.__name__ == "zstd"
+        compress.assert_called_once_with(data, -2, threads)
+    assert zstd.decompress(compressed) == data
+
+
+@requires_zstd
+def test_legacy_zstd_frame():
+    # Produced by zstd 1.5.6.7 with level 3 and one thread.
+    frame = bytes.fromhex("28b52ffd200a510000746f7263686361636865")
+    assert zstd.decompress(frame) == b"torchcache"
+
+
+@requires_zstd
 def test_compression(tmp_path):
     @torchcache(persistent=True, persistent_cache_dir=tmp_path, zstd_compression=True)
     class CachedModule(SimpleModule):
@@ -181,7 +251,9 @@ def test_compression(tmp_path):
     def _load_from_file(*args, **kwargs):
         nonlocal load_from_file_called
         load_from_file_called = True
-        return original_load_from_file(*args, **kwargs)
+        loaded = original_load_from_file(*args, **kwargs)
+        assert loaded is not None
+        return loaded
 
     model2.cache_instance._load_from_file = _load_from_file
     output_cached = model2(input_tensor)
@@ -191,11 +263,14 @@ def test_compression(tmp_path):
 
 # Test cache size limits
 def test_cache_size(tmp_path):
-    # Overhead of saving a tensor in disk is around 1100 bytes
+    # Serialize one cache entry with the installed version of PyTorch.
+    entry = io.BytesIO()
+    torch.save(torch.tensor([2, 4, 6], dtype=torch.float32), entry)
+
     @torchcache(
         persistent=True,
         persistent_cache_dir=tmp_path,
-        max_persistent_cache_size=2400,
+        max_persistent_cache_size=2 * len(entry.getvalue()),
         max_memory_cache_size=20,
     )
     class CachedModule(SimpleModule):
