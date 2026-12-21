@@ -3,7 +3,7 @@
 [![Lint and Test](https://github.com/meakbiyik/torchcache/actions/workflows/ci.yaml/badge.svg?branch=main)](https://github.com/meakbiyik/torchcache/actions/workflows/ci.yaml) [![Codecov](https://codecov.io/gh/meakbiyik/torchcache/graph/badge.svg?token=Oh6mNp0pc8)](https://codecov.io/gh/meakbiyik/torchcache) [![Documentation Status](https://readthedocs.org/projects/torchcache/badge/?version=latest)](https://torchcache.readthedocs.io/en/latest/?badge=latest)
 [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/the-shop/mitnc/blob/main/LICENSE)
 
-[MITNC-1.0](LICENSE) applies only to Eren Akbiyik's solely authored contributions. Other contributors' work, coauthored work and separately licensed material remain under their prior terms. Earlier grants are unchanged.
+[MITNC-1.0](https://github.com/meakbiyik/torchcache/blob/main/LICENSE) applies only to Eren Akbiyik's solely authored contributions. Other contributors' work, coauthored work and separately licensed material remain under their prior terms. Earlier grants are unchanged.
 
 Effortlessly cache PyTorch module outputs or PyTorch-heavy functions on-the-fly with `torchcache`.
 
