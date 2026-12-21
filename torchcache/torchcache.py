@@ -19,7 +19,10 @@ import torch
 from torch import Tensor
 
 if sys.version_info >= (3, 14):
-    from compression import zstd
+    try:
+        from compression import zstd
+    except ImportError:  # CPython can be built without the _zstd extension.
+        zstd = None
 else:
     import zstd
 
@@ -267,6 +270,10 @@ class _TorchCache:
         """Initialize the torchcache."""
         if not persistent and zstd_compression:
             raise ValueError("Cannot use zstd compression without persistent cache")
+        if zstd_compression and zstd is None:
+            raise ImportError(
+                "zstd_compression=True requires a Python build with compression.zstd"
+            )
 
         # Rolling powers of the hash base, up until 2**15 to fit in float16
         roll_powers = torch.arange(0, subsample_count * 2) % 15
