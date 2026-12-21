@@ -26,6 +26,12 @@ Particularly useful for caching and serving the outputs of computationally expen
 pip install torchcache
 ```
 
+Torchcache requires Python 3.9+ and PyTorch 2.0+ (choose a PyTorch release
+that supports your Python version, e.g. PyTorch 2.10 on Python 3.14).
+With `persistent=True` and `zstd_compression=True`, cache files use the same
+Zstandard format across versions. Python 3.14+ uses `compression.zstd` from
+the standard library; older versions install `zstd` automatically.
+
 ## Citation
 
 If you use our work, please consider citing our paper:
@@ -87,7 +93,9 @@ To ensure seamless operation, `torchcache` assumes the following:
 
 ## Contribution
 
-1. Ensure you have Python installed.
+1. Use Python 3.11 for the locked development environment. The locked PyTorch
+   2.6 predates Python 3.14; to test on 3.14, use a separate virtual environment
+   with `python -m pip install . torch==2.10.0 pytest` and run `python -m pytest`.
 2. Install [`poetry`](https://python-poetry.org/docs/#installation).
 3. Run `poetry install`  to set up dependencies.
 4. Run `poetry run pre-commit install` to install pre-commit hooks.
