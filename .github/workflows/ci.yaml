@@ -15,9 +15,11 @@ permissions:
   contents: read
 
 jobs:
+  # Both jobs need Python 3.9, which setup-python lacks on Ubuntu 26.04.
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
+      fail-fast: false
       matrix:
         python-version: ["3.9", "3.10", "3.11"]
         torch-version: ["2.0.0", "2.6.0"]
@@ -70,7 +72,7 @@ jobs:
           file: ./coverage.xml
           fail_ci_if_error: true
   publish:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     if: startsWith(github.ref, 'refs/tags')
 
     steps:
