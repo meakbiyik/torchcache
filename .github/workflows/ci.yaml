@@ -35,6 +35,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
+      # Install the matrix wheel directly; the locked Torch predates Python 3.14.
       - name: Install CPU torch and test dependencies
         run: |
           python -m venv .venv
