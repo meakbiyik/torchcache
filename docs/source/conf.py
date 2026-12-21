@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.abspath(".." + os.sep + ".."))
 project = "torchcache"
 copyright = "2025, Eren Akbiyik"
 author = "Eren Akbiyik"
-release = "v0.5.2"
+release = "v0.7.0"
 
 html_title = "torchcache"
 
