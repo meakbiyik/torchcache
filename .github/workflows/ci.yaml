@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 jobs:
-  # Both jobs need Python 3.9, which setup-python lacks on Ubuntu 26.04.
+  # The test matrix needs Python 3.9, which setup-python lacks on Ubuntu 26.04.
   test:
     runs-on: ubuntu-24.04
     strategy:
@@ -72,40 +72,33 @@ jobs:
           file: ./coverage.xml
           fail_ci_if_error: true
   publish:
+    needs: test
     runs-on: ubuntu-24.04
-    if: startsWith(github.ref, 'refs/tags')
+    if: github.event_name == 'release' && github.event.action == 'published' && startsWith(github.ref, 'refs/tags/')
 
     steps:
-    # check-out repo and setup python
-    - name: Check out repository
-      uses: actions/checkout@v3
+      - name: Check out repository
+        uses: actions/checkout@v3
 
-    # setup Python
-    - name: Set up python 3.9
-      id: setup-python
-      uses: actions/setup-python@v3
-      with:
-        python-version: "3.9"
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v3
+        with:
+          python-version: "3.11"
 
-    # install & configure poetry
-    - name: Install Poetry
-      uses: snok/install-poetry@v1
-      with:
-        virtualenvs-create: true
-        virtualenvs-in-project: true
-        installer-parallel: true
-        plugins: |
-          poetry-bumpversion
+      - name: Install Poetry
+        uses: snok/install-poetry@v1
+        with:
+          version: "2.2.1"
 
-    - name: Publish package
-      env:
-        PYPI_TOKEN: ${{ secrets.PYPI_TOKEN }}
-      run: |
-        new_version=$(echo ${{ github.ref_name }} | perl -ne 'print $1 if /(\d+\.\d+\.\d+)/')
-        if [[ -z $new_version ]]; then
-          echo "Tag $GITHUB_REF does not match \d+.\d+.\d+"
-          exit 1
-        fi
-        poetry config pypi-token.pypi $PYPI_TOKEN
-        poetry version $new_version
-        poetry publish --build
+      - name: Verify release tag matches package version
+        run: |
+          expected_tag="v$(poetry version --short)"
+          if [[ "$GITHUB_REF_NAME" != "$expected_tag" ]]; then
+            echo "Release tag $GITHUB_REF_NAME does not match expected tag $expected_tag"
+            exit 1
+          fi
+
+      - name: Publish package
+        env:
+          POETRY_PYPI_TOKEN_PYPI: ${{ secrets.PYPI_TOKEN }}
+        run: poetry publish --build --no-interaction
