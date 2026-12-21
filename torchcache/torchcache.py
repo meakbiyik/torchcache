@@ -31,25 +31,6 @@ logger = logging.getLogger(__name__)
 __all__ = ["torchcache"]
 
 
-def _compress(data: bytes, level: int, threads: int) -> bytes:
-    """Translate torchcache thread counts to the active Zstandard API."""
-    if sys.version_info < (3, 14):
-        return zstd.compress(data, level, threads)
-
-    # Zstandard uses zero workers for synchronous, single-threaded compression.
-    workers = 0 if threads == 1 else threads
-    if threads == 0:
-        _, max_workers = zstd.CompressionParameter.nb_workers.bounds()
-        workers = min(os.cpu_count() or 0, max_workers)
-    return zstd.compress(
-        data,
-        options={
-            zstd.CompressionParameter.compression_level: level,
-            zstd.CompressionParameter.nb_workers: workers,
-        },
-    )
-
-
 def torchcache(
     *,
     enabled: bool = True,
@@ -243,6 +224,25 @@ def torchcache(
             )
 
     return decorator
+
+
+def _compress(data: bytes, level: int, threads: int) -> bytes:
+    """Translate torchcache thread counts to the active Zstandard API."""
+    if sys.version_info < (3, 14):
+        return zstd.compress(data, level, threads)
+
+    # Zstandard uses zero workers for synchronous, single-threaded compression.
+    workers = 0 if threads == 1 else threads
+    if threads == 0:
+        _, max_workers = zstd.CompressionParameter.nb_workers.bounds()
+        workers = min(os.cpu_count() or 0, max_workers)
+    return zstd.compress(
+        data,
+        options={
+            zstd.CompressionParameter.compression_level: level,
+            zstd.CompressionParameter.nb_workers: workers,
+        },
+    )
 
 
 class _TorchCache:
